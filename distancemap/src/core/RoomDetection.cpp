@@ -476,23 +476,41 @@ void detectCorridors(RoomMap &roomMap,
         c.start = cl.front();
         c.end   = cl.back();
 
-        // Wiggle: accumulated absolute turn angle / length.
-        float totalTurn = 0.0f;
-        bool haveDir = false;
-        float pdx = 0.0f, pdy = 0.0f;
+        // Wiggle: accumulated absolute turn angle / length. Each step is put
+        // in the nearest of the 8 grid directions and a turn counted in whole
+        // 45-degree steps, in integers. Centreline steps are 8-neighbour moves
+        // (exact); a join step across a missing edge is rounded to 45 degrees.
+        // No atan2: MinGW and glibc differ in its last bit (CuteLott
+        // cave_gen_common.md GC-03/GC-16).
+        auto octant = [](int dx, int dy) {
+            // tan(22.5 deg) = 0.41421; 12/29 = 0.41379 splits the same way
+            // for every step a centreline can take.
+            const int ax = std::abs(dx), ay = std::abs(dy);
+            int o;
+            if (29 * ay <= 12 * ax)      o = 0;  // along x
+            else if (29 * ax <= 12 * ay) o = 2;  // along y
+            else                         o = 1;  // diagonal
+            // Unfold into 0..7 counter-clockwise from +x.
+            if (dx >= 0 && dy >= 0) return o;
+            if (dx < 0 && dy >= 0)  return 4 - o;
+            if (dx < 0 && dy < 0)   return 4 + o;
+            return (8 - o) % 8;
+        };
+        int turnSteps = 0;
+        int prevOct = -1;
         for (size_t i = 1; i < cl.size(); ++i) {
-            float dx = static_cast<float>(cl[i].first  - cl[i-1].first);
-            float dy = static_cast<float>(cl[i].second - cl[i-1].second);
-            if (dx == 0.0f && dy == 0.0f) continue;
-            float len = std::sqrt(dx*dx + dy*dy);
-            dx /= len; dy /= len;
-            if (haveDir) {
-                float dot = pdx*dx + pdy*dy;
-                float cross = pdx*dy - pdy*dx;
-                totalTurn += std::fabs(std::atan2(cross, dot));
+            const int dx = cl[i].first  - cl[i-1].first;
+            const int dy = cl[i].second - cl[i-1].second;
+            if (dx == 0 && dy == 0) continue;
+            const int oct = octant(dx, dy);
+            if (prevOct >= 0) {
+                const int d = std::abs(oct - prevOct);
+                turnSteps += std::min(d, 8 - d);
             }
-            pdx = dx; pdy = dy; haveDir = true;
+            prevOct = oct;
         }
+        constexpr float kQuarterPi = 0.785398163f;
+        const float totalTurn = static_cast<float>(turnSteps) * kQuarterPi;
         c.wiggle = c.length > 0 ? totalTurn / static_cast<float>(c.length) : 0.0f;
 
         // Thickness: diameter = 2*wallDist+1 per cell, bucketed.

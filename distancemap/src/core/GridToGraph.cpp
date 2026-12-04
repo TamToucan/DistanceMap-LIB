@@ -2058,8 +2058,10 @@ void expandPaths(Grid &infoGrid) {
 
 // Euclidean distance function
 double euclideanDistance(const Point &a, const Point &b) {
-  return std::sqrt(std::pow(a.first - b.first, 2) +
-                   std::pow(a.second - b.second, 2));
+  // d * d, not pow (CuteLott cave_gen_common.md GC-03/GC-17).
+  const double dx = static_cast<double>(a.first - b.first);
+  const double dy = static_cast<double>(a.second - b.second);
+  return std::sqrt(dx * dx + dy * dy);
 }
 
 // Finds the base node closest to the cluster center
