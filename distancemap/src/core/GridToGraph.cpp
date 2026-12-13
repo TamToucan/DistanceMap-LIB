@@ -1217,9 +1217,14 @@ private:
     // 2 nodes next to each other.
     // Store the Pairs and use it to abort early
     if (path.size() == 2) {
-      // Store in (smallerNode, largerNode) order
-      std::pair<int, int> edge = (node0 < node1) ? std::make_pair(node0, node1)
-                                                 : std::make_pair(node1, node0);
+      // Store in (smaller, larger) order. A dead-end index keeps its DEND bit:
+      // node and dead-end indices are separate number spaces, so node 23 beside
+      // node 24 must not hide dead end 23 beside node 24 (CuteLott
+      // distance_map_graph.md DMG-19).
+      const int key0 = isDead0 ? (node0 | DEND) : node0;
+      const int key1 = isDead1 ? (node1 | DEND) : node1;
+      std::pair<int, int> edge = (key0 < key1) ? std::make_pair(key0, key1)
+                                               : std::make_pair(key1, key0);
 
       if (adjacentNodePairs.count(edge)) {
         LOG_DEBUG(" GetEdge DUP: " << (isDeadEnd ? "DEAD " : "") << edge.first
