@@ -865,6 +865,14 @@ SparseNavGraph buildSparseGraph(const std::vector<GridType::Point> &baseNodes,
       g.nodeToEdgeIdxs[e.to].push_back(i);
     }
   }
+  // DMG-21 (CuteLott distance_map_graph.md): a dead end no edge reaches cannot
+  // be routed to, so say so (DMG-20 was such a loss, found only by its symptom).
+  for (int d = 0; d < static_cast<int>(deadEnds.size()); ++d) {
+    if (g.deadendConnection.count(d) == 0) {
+      LOG_ERROR("SNG: dead end " << d << " at " << deadEnds[d].first << ","
+                                 << deadEnds[d].second << " has no edge");
+    }
+  }
 
   g.edgeGrid = makeEdgeGrid(baseEdges, infoGrid);
 

@@ -1214,6 +1214,18 @@ private:
       return false;
     }
 
+    // DMG-20 (CuteLott distance_map_graph.md): two touching nodes joined through
+    // a path cell are one node block. The edge would be a self-loop once
+    // mergeFixNodes merges the block, and using it would spend that cell, which
+    // may be the only way a corridor reaches the block. Refuse it: followPath
+    // reverts the visited marks and tries the next direction.
+    if (!isDeadEnd && path.size() > 2 && std::abs(sx - ex) <= 1 &&
+        std::abs(sy - ey) <= 1) {
+      LOG_DEBUG(" GetEdge BLOCK: " << node0 << " touches " << node1
+                                   << " through " << path.size() - 2 << " cell(s)");
+      return false;
+    }
+
     // 2 nodes next to each other.
     // Store the Pairs and use it to abort early
     if (path.size() == 2) {
